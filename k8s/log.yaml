@@ -1,0 +1,44 @@
+# Usługa log: obraz zbudowany lokalnie (docker build), bez dostępu do bazy i cache
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log
+  template:
+    metadata:
+      labels:
+        app: log
+    spec:
+      containers:
+        - name: log
+          image: breach-checker-log:lab10
+          imagePullPolicy: Never  # obraz tylko z lokalnego Dockera - klaster nie szuka go w rejestrze
+          ports:
+            - containerPort: 5001
+          # Utwardzenie - te same ustawienia co w docker-compose.yml
+          securityContext:
+            readOnlyRootFilesystem: true      # read_only: true
+            allowPrivilegeEscalation: false   # no-new-privileges:true
+            capabilities:
+              drop: ["ALL"]                   # cap_drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp                 # tmpfs: [/tmp] - gunicorn potrzebuje zapisywalnego /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory                    # katalog w pamięci RAM, jak tmpfs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: log
+spec:
+  selector:
+    app: log
+  ports:
+    - port: 5001
